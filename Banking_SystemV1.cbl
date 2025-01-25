@@ -133,7 +133,7 @@
            ACCEPT USER-NAME
            DISPLAY "Enter Age: " WITH NO ADVANCING
            ACCEPT USER-AGE
-           DISPLAY "EnterSex: " WITH NO ADVANCING
+           DISPLAY "Enter Sex: " WITH NO ADVANCING
            ACCEPT USER-SEX
            DISPLAY 
            "Enter Date of birth (YYYYMMDD): " WITH NO ADVANCING
