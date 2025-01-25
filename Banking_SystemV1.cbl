@@ -36,7 +36,7 @@
        01  WS-CONTINUE         PIC A VALUE 'Y'.
        01  CONFIRM-PIN         PIC X(4).
        01  CHOICE              PIC 9.
-       88  MAX-ATTEMPTS-EXCEEDED VALUE 3.
+       88  MAX-ATTEMPTS-EXCEEDED VALUE 3. 
 
       * TRANSACTION SECTION
        77  END-OF-FILE             PIC X VALUE 'N'.
@@ -99,6 +99,10 @@
            DISPLAY "********************************************"
            DISPLAY "*            LEXI BANKING SYSTEM           *"
            DISPLAY "********************************************"
+           DISPLAY "   "
+           DISPLAY   "----------------------------------------"
+           DISPLAY   "                Log in                  "
+           DISPLAY   "----------------------------------------"
            PERFORM UNTIL WS-CONTINUE NOT = 'Y'
                DISPLAY "1. Log In"
                DISPLAY "2. Sign Up"
@@ -158,8 +162,20 @@
            DISPLAY "********************************************"
            DISPLAY "*            LEXI BANKING SYSTEM           *"
            DISPLAY "********************************************"
-
            DISPLAY "   "
+           DISPLAY   "----------------------------------------"
+           DISPLAY   "                Sign up                 "
+           DISPLAY   "----------------------------------------"
+
+           DISPLAY "Enter Full name: " WITH NO ADVANCING
+           ACCEPT USER-NAME
+           DISPLAY "Enter Age: " WITH NO ADVANCING
+           ACCEPT USER-AGE
+           DISPLAY "Enter Sex: " WITH NO ADVANCING
+           ACCEPT USER-SEX
+           DISPLAY 
+           "Enter Date of birth (YYYYMMDD): " WITH NO ADVANCING
+           ACCEPT USER-DOB
            DISPLAY "SIGN UP MENU"
            DISPLAY "   "
            DISPLAY "Enter your name: " WITH NO ADVANCING
@@ -232,7 +248,6 @@
            TO WS-ACCOUNT-NUMBER.
 
        DISPLAY-MENU.
-           CALL "SYSTEM" USING "clear"
            PERFORM UNTIL WS-CONTINUE NOT = 'Y'
                DISPLAY "****************************************"
                DISPLAY "*          LEXI BANKING SYSTEM         *"
@@ -268,13 +283,25 @@
                    WHEN 3
                        PERFORM WITHDRAW-AMOUNT
                    WHEN 4
-                       PERFORM LOG-IN
+                       PERFORM LOGIN-LOGIC
                    WHEN OTHER
                        DISPLAY "Invalid choice, please try again"
                END-EVALUATE
            END-PERFORM.
 
        DISPLAY-ACCOUNT-DETAILS.
+           DISPLAY "********************************************"
+           DISPLAY "*            LEXI BANKING SYSTEM           *"
+           DISPLAY "********************************************"
+           DISPLAY "   "
+           DISPLAY   "----------------------------------------"
+           DISPLAY   "            ACCOUNT DETAILS             "
+           DISPLAY   "----------------------------------------"
+           DISPLAY "Name           : " USER-NAME
+           DISPLAY "Account Number : " ACCOUNT-NUMBER
+           DISPLAY "Date of Birth  : " USER-DOB
+           DISPLAY "Sex            : " USER-SEX
+           DISPLAY "Balance        : Php" ACCOUNT-BALANCE
            CALL "SYSTEM" USING "clear"
            DISPLAY "****************************************"
            DISPLAY "*          ACCOUNT DETAILS             *"
@@ -289,11 +316,20 @@
            DISPLAY " ".
 
        DEPOSIT-AMOUNT.
+           DISPLAY "********************************************"
+           DISPLAY "*            LEXI BANKING SYSTEM           *"
+           DISPLAY "********************************************"
+           DISPLAY "   "
+           DISPLAY   "----------------------------------------"
+           DISPLAY   "             DEPOSIT AMOUNT             "
+           DISPLAY   "----------------------------------------"
            CALL "SYSTEM" USING "clear"
            DISPLAY "****************************************"
            DISPLAY "*          DEPOSIT AMOUNT              *"
            DISPLAY "****************************************"
            DISPLAY "Enter amount to deposit: Php" WITH NO ADVANCING
+           ACCEPT TRANSACTION-AMOUNT
+           ADD TRANSACTION-AMOUNT TO ACCOUNT-BALANCE
            ACCEPT WS-TRANSACTION-AMOUNT
 
            ADD WS-TRANSACTION-AMOUNT TO WS-ACCOUNT-BALANCE
@@ -303,6 +339,14 @@
            DISPLAY " "
            DISPLAY " ".
 
+           WITHDRAW-AMOUNT.
+           DISPLAY "********************************************"
+           DISPLAY "*            LEXI BANKING SYSTEM           *"
+           DISPLAY "********************************************"
+           DISPLAY "   "
+           DISPLAY   "----------------------------------------"
+           DISPLAY   "             WITHDRAW AMOUNT            "
+           DISPLAY   "----------------------------------------"
        WITHDRAW-AMOUNT.
            CALL "SYSTEM" USING "clear"
            DISPLAY "****************************************"
@@ -312,9 +356,13 @@
            ACCEPT WS-INPUT-TRANSACTION-AMOUNT
 
            IF WS-INPUT-TRANSACTION-AMOUNT < 30000
+               SUBTRACT WS-INPUT-TRANSACTION-AMOUNT FROM ACCOUNT-BALANCE
+               DISPLAY "****************************************"
                SUBTRACT WS-INPUT-TRANSACTION-AMOUNT 
                FROM WS-ACCOUNT-BALANCE
                DISPLAY "Withdrawal successful!"
+               DISPLAY "Updated Balance: Php" ACCOUNT-BALANCE
+               DISPLAY " (Thank you for banking with us!) "
                DISPLAY "Updated Balance: Php" WS-ACCOUNT-BALANCE
                DISPLAY "****************************************"
                DISPLAY " "
@@ -322,13 +370,14 @@
            ELSE IF WS-INPUT-TRANSACTION-AMOUNT > WS-ACCOUNT-BALANCE
                DISPLAY "Insufficient balance!"
            ELSE
-               DISPLAY "            WITHDRAWAL FAILED."
-               DISPLAY "You can only withdraw Php 30,000 below."
+               DISPLAY "*****************************************"
+               DISPLAY "            WITHDRAWAL FAILED!"
+               DISPLAY " You can only withdraw Php 30,000 below. "
                DISPLAY "              Try again..."
-           END-IF
-           DISPLAY "****************************************"
-           DISPLAY " "
-           DISPLAY " ".
+               DISPLAY "*****************************************"
+               DISPLAY " "
+               DISPLAY " "
+           END-IF.
 
        TRANSACTION-HISTORY.
            DISPLAY "****************************************"
