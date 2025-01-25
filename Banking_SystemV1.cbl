@@ -3,33 +3,24 @@
        ENVIRONMENT DIVISION.
        INPUT-OUTPUT SECTION.
        FILE-CONTROL.
-       SELECT USER-FILE ASSIGN TO "bank_user_data/users.dat"
-               ORGANIZATION IS LINE SEQUENTIAL.
+       SELECT USER-FILE ASSIGN TO "bank_user_data/users.csv"
+               ORGANIZATION IS LINE SEQUENTIAL
+               FIlE STATUS IS WS-FILE-STATUS.
 
-       SELECT TRANSACTION-FILE ASSIGN TO "bank_user_data/transachis.dat"
-               ORGANIZATION IS LINE SEQUENTIAL.
+       SELECT TRANSACTION-FILE ASSIGN TO "bank_user_data/transachis.csv"
+               ORGANIZATION IS LINE SEQUENTIAL
+               FIlE STATUS IS WS-FILE-STATUS.
 
        DATA DIVISION.
        FILE SECTION.
        FD  USER-FILE.
-       01  USER-RECORD.
-           05  USER-NAME           PIC A(30).
-           05  USER-AGE            PIC 9(3).
-           05  USER-SEX            PIC A(10).
-           05  USER-DOB            PIC X(8).
-           05  ACCOUNT-NUMBER      PIC 9(10).
-           05  ACCOUNT-BALANCE     PIC 9(7)V99.
-           05  PIN                 PIC X(4).
+       01  USER-RECORD               PIC X(100).
 
        FD  TRANSACTION-FILE.
-       01  TRANSACTION-RECORD.
-           05  TRANSACTION-DATE     PIC X(10).
-           05  TRANSACTION-TIME     PIC X(8).
-           05  TRANSACTION-TYPE     PIC X(10).
-           05  TRANSACTION-AMOUNT   PIC 9(9)V99.
-           05  TRANSACTION-BALANCE  PIC 9(9)V99.
+       01  TRANSACTION-RECORD        PIC X(100).
 
        WORKING-STORAGE SECTION.
+       01  WS-FILE-STATUS            PIC XX.
        01  CURRENT-DATE-FIELD.
            05  CURRENT-DATE    PIC 9(8).
            05  CURRENT-TIME    PIC 9(6).
@@ -56,6 +47,18 @@
        77  WS-TRANSACTION-BALANCE  PIC 9(9)V99.
        77  WS-INPUT-TRANSACTION-AMOUNT PIC 9(9)V99.
 
+       01  WS-DELIMITER             PIC X VALUE ','.
+       01  WS-INDEX                 PIC 9(2) VALUE 1.
+
+       01  WS-USER-NAME            PIC X(30).
+       01  WS-USER-AGE             PIC 9(3).
+       01  WS-USER-SEX             PIC X(10).
+       01  WS-USER-DOB             PIC X(8).
+       01  WS-ACCOUNT-NUMBER       PIC 9(10).
+       01  WS-ACCOUNT-BALANCE      PIC 9(7)V99.
+       01  WS-PIN                  PIC X(4). 
+       01  WS-REMAINING-LENGTH   PIC 9(3).
+
        PROCEDURE DIVISION.
        CURRENT-DATE-PARA.
            ACCEPT CURRENT-DATE-FIELD FROM DATE YYYYMMDD.
@@ -70,6 +73,27 @@
            MOVE CURRENT-TIME(3:2) TO FORMATTED-TIME(4:2).     *> Minutes
            MOVE ':' TO FORMATTED-TIME(6:1).                   *> Separator
            MOVE CURRENT-TIME(5:2) TO FORMATTED-TIME(7:2).     *> Seconds
+       
+       CHECK-FILE-EXISTS.
+           OPEN INPUT USER-FILE
+           IF WS-FILE-STATUS = "00"
+               DISPLAY "File exists."
+               CLOSE USER-FILE
+           ELSE
+               DISPLAY "File does not exist. Creating file..."
+                OPEN OUTPUT USER-FILE
+                CLOSE USER-FILE
+           END-IF.
+
+           OPEN INPUT TRANSACTION-FILE
+           IF WS-FILE-STATUS = "00"
+               DISPLAY "File exists."
+               CLOSE TRANSACTION-FILE
+           ELSE
+               DISPLAY "File does not exist. Creating file..."
+               OPEN OUTPUT TRANSACTION-FILE
+               CLOSE TRANSACTION-FILE
+           END-IF.
 
        LOGIN-LOGIC.
            DISPLAY "********************************************"
@@ -88,8 +112,9 @@
                    WHEN 2
                        PERFORM CREATE-ACCOUNT
                    WHEN 3 
-                          MOVE 'N' TO WS-CONTINUE
-          DISPLAY "Thank you for trusting Lexi Banking System. Goodbye!"
+                           MOVE 'N' TO WS-CONTINUE
+                           DISPLAY 
+                  "Thank you for trusting Lexi Banking System. Goodbye!"
                    WHEN OTHER
                        DISPLAY "Invalid choice! Please try again."
                END-EVALUATE
@@ -99,14 +124,28 @@
        LOG-IN.
            DISPLAY "Please enter your 4-digit PIN: " WITH NO ADVANCING
            ACCEPT INPUT-PIN
+           
+           OPEN INPUT USER-FILE
+           PERFORM UNTIL END-OF-FILE = 'Y'
+               READ USER-FILE INTO USER-RECORD
+                   AT END
+                       MOVE 'Y' TO END-OF-FILE
+                   NOT AT END
+                       PERFORM PARSE-USER-RECORD
+                       IF INPUT-PIN = WS-PIN
+                           DISPLAY "Access granted"
+                           PERFORM DISPLAY-MENU
+                           MOVE 'Y' TO END-OF-FILE
+                       END-IF
+               END-READ
+           END-PERFORM
+           CLOSE USER-FILE
 
-           IF INPUT-PIN = PIN
-               DISPLAY "Access granted"
-               PERFORM DISPLAY-MENU
-           ELSE
+           IF INPUT-PIN NOT = WS-PIN
                ADD 1 TO INVALID-ATTEMPTS
                COMPUTE WS-REMAINING-ATTEMPTS = 3 - INVALID-ATTEMPTS
-       DISPLAY "Invalid PIN. Attempts remaining: " WS-REMAINING-ATTEMPTS
+               DISPLAY "Invalid PIN. Attempts remaining: " 
+               WS-REMAINING-ATTEMPTS
 
                IF MAX-ATTEMPTS-EXCEEDED
                    DISPLAY "Too many failed attempts. Exiting system"
@@ -115,7 +154,7 @@
            END-IF.
 
        CREATE-ACCOUNT.
-           CALL "SYSTEM" USING "cls"
+           CALL "SYSTEM" USING "clear"
            DISPLAY "********************************************"
            DISPLAY "*            LEXI BANKING SYSTEM           *"
            DISPLAY "********************************************"
@@ -124,38 +163,62 @@
            DISPLAY "SIGN UP MENU"
            DISPLAY "   "
            DISPLAY "Enter your name: " WITH NO ADVANCING
-           ACCEPT USER-NAME
+           ACCEPT WS-USER-NAME
 
            DISPLAY "Enter your age: " WITH NO ADVANCING
-           ACCEPT USER-AGE
+           ACCEPT WS-USER-AGE
 
            DISPLAY "Enter your gender: " WITH NO ADVANCING
-           ACCEPT USER-SEX
+           ACCEPT WS-USER-SEX
 
-       DISPLAY "Enter your date of birth (YYYYMMDD): " WITH NO ADVANCING
-           ACCEPT USER-DOB
+           DISPLAY "Enter your date of birth (YYYYMMDD): " 
+           WITH NO ADVANCING
+           ACCEPT WS-USER-DOB
 
            DISPLAY "Create a 4-digit PIN: " WITH NO ADVANCING
-           ACCEPT PIN
+           ACCEPT WS-PIN
            DISPLAY "Confirm your PIN: " WITH NO ADVANCING
            ACCEPT CONFIRM-PIN
 
-                    IF PIN NOT = CONFIRM-PIN
+           IF WS-PIN NOT = CONFIRM-PIN
                DISPLAY "PIN mismatch! Please try again"
                PERFORM CREATE-ACCOUNT
            ELSE
                PERFORM GENERATE-ACCOUNT-NUMBER
 
-              DISPLAY "Enter initial deposit amount: " WITH NO ADVANCING
-               ACCEPT ACCOUNT-BALANCE
+               DISPLAY "Enter initial deposit amount: "
+               WITH NO ADVANCING
+               ACCEPT WS-ACCOUNT-BALANCE
                DISPLAY "Account successfully created!"
                MOVE 'Y' TO ACCOUNT-CREATED
                DISPLAY "***************************************"
                DISPLAY " "
                DISPLAY " "
 
+               STRING WS-USER-NAME DELIMITED BY SIZE
+                      WS-DELIMITER
+                      WS-USER-AGE DELIMITED BY SIZE
+                      WS-DELIMITER
+                      WS-USER-SEX DELIMITED BY SIZE
+                      WS-DELIMITER
+                      WS-USER-DOB DELIMITED BY SIZE
+                      WS-DELIMITER
+                      WS-ACCOUNT-NUMBER DELIMITED BY SIZE
+                      WS-DELIMITER
+                      WS-ACCOUNT-BALANCE DELIMITED BY SIZE
+                      WS-DELIMITER
+                      WS-PIN DELIMITED BY SIZE
+                      INTO USER-RECORD
+                      WITH POINTER WS-INDEX
+
+               COMPUTE WS-REMAINING-LENGTH = 100 - WS-INDEX + 1
+               MOVE SPACES TO USER-RECORD (WS-INDEX:WS-REMAINING-LENGTH)
+               DISPLAY USER-RECORD
+
                OPEN EXTEND USER-FILE
+               DISPLAY "File status after OPEN EXTEND: " WS-FILE-STATUS
                WRITE USER-RECORD
+               DISPLAY "File status after WRITE: " WS-FILE-STATUS
                CLOSE USER-FILE
            END-IF
 
@@ -163,11 +226,13 @@
 
        GENERATE-ACCOUNT-NUMBER.
            MOVE FUNCTION RANDOM TO WS-RANDOM-NUMBER.
-           COMPUTE WS-SCALED-RANDOM = WS-RANDOM-NUMBER * 900000000 + 1000000000.
-           MOVE FUNCTION NUMVAL-F(WS-SCALED-RANDOM) TO ACCOUNT-NUMBER.
+           COMPUTE WS-SCALED-RANDOM = 
+           WS-RANDOM-NUMBER * 900000000 + 1000000000.
+           MOVE FUNCTION NUMVAL-F(WS-SCALED-RANDOM) 
+           TO WS-ACCOUNT-NUMBER.
 
        DISPLAY-MENU.
-           CALL "SYSTEM" USING "cls"
+           CALL "SYSTEM" USING "clear"
            PERFORM UNTIL WS-CONTINUE NOT = 'Y'
                DISPLAY "****************************************"
                DISPLAY "*          LEXI BANKING SYSTEM         *"
@@ -178,12 +243,12 @@
                DISPLAY "----------------------------------------"
                DISPLAY "Date           : " FORMATTED-DATE
                DISPLAY "Time           : " FORMATTED-TIME
-               DISPLAY "Name           : " USER-NAME
-               DISPLAY "Account Number : " ACCOUNT-NUMBER
+               DISPLAY "Name           : " WS-USER-NAME
+               DISPLAY "Account Number : " WS-ACCOUNT-NUMBER
                DISPLAY "----------------------------------------"
-               DISPLAY "CASH           : Php " ACCOUNT-BALANCE
+               DISPLAY "CASH           : Php " WS-ACCOUNT-BALANCE
                DISPLAY "----------------------------------------"
-               DISPLAY "TOTAL          : Php " ACCOUNT-BALANCE
+               DISPLAY "TOTAL          : Php " WS-ACCOUNT-BALANCE
                DISPLAY "----------------------------------------"
                DISPLAY " "
                DISPLAY "1. View Account Details"
@@ -210,36 +275,36 @@
            END-PERFORM.
 
        DISPLAY-ACCOUNT-DETAILS.
-           CALL "SYSTEM" USING "cls"
+           CALL "SYSTEM" USING "clear"
            DISPLAY "****************************************"
            DISPLAY "*          ACCOUNT DETAILS             *"
            DISPLAY "****************************************"
-           DISPLAY "Name           : " USER-NAME
-           DISPLAY "Account Number : " ACCOUNT-NUMBER
-           DISPLAY "Date of Birth  : " USER-DOB
-           DISPLAY "Sex            : " USER-SEX
-           DISPLAY "Balance        : Php" ACCOUNT-BALANCE
+           DISPLAY "Name           : " WS-USER-NAME
+           DISPLAY "Account Number : " WS-ACCOUNT-NUMBER
+           DISPLAY "Date of Birth  : " WS-USER-DOB
+           DISPLAY "Sex            : " WS-USER-SEX
+           DISPLAY "Balance        : Php" WS-ACCOUNT-BALANCE
            DISPLAY "****************************************"
            DISPLAY " "
            DISPLAY " ".
 
        DEPOSIT-AMOUNT.
-           CALL "SYSTEM" USING "cls"
+           CALL "SYSTEM" USING "clear"
            DISPLAY "****************************************"
            DISPLAY "*          DEPOSIT AMOUNT              *"
            DISPLAY "****************************************"
            DISPLAY "Enter amount to deposit: Php" WITH NO ADVANCING
-           ACCEPT TRANSACTION-AMOUNT
+           ACCEPT WS-TRANSACTION-AMOUNT
 
-           ADD TRANSACTION-AMOUNT TO ACCOUNT-BALANCE
+           ADD WS-TRANSACTION-AMOUNT TO WS-ACCOUNT-BALANCE
            DISPLAY "Deposit successful!"
-           DISPLAY "Updated Balance: Php" ACCOUNT-BALANCE
+           DISPLAY "Updated Balance: Php" WS-ACCOUNT-BALANCE
            DISPLAY "****************************************"
            DISPLAY " "
            DISPLAY " ".
 
-           WITHDRAW-AMOUNT.
-           CALL "SYSTEM" USING "cls"
+       WITHDRAW-AMOUNT.
+           CALL "SYSTEM" USING "clear"
            DISPLAY "****************************************"
            DISPLAY "*          WITHDRAW AMOUNT             *"
            DISPLAY "****************************************"
@@ -247,13 +312,14 @@
            ACCEPT WS-INPUT-TRANSACTION-AMOUNT
 
            IF WS-INPUT-TRANSACTION-AMOUNT < 30000
-               SUBTRACT WS-INPUT-TRANSACTION-AMOUNT FROM ACCOUNT-BALANCE
+               SUBTRACT WS-INPUT-TRANSACTION-AMOUNT 
+               FROM WS-ACCOUNT-BALANCE
                DISPLAY "Withdrawal successful!"
-               DISPLAY "Updated Balance: Php" ACCOUNT-BALANCE
+               DISPLAY "Updated Balance: Php" WS-ACCOUNT-BALANCE
                DISPLAY "****************************************"
                DISPLAY " "
                DISPLAY " "
-           ELSE IF WS-INPUT-TRANSACTION-AMOUNT > ACCOUNT-BALANCE
+           ELSE IF WS-INPUT-TRANSACTION-AMOUNT > WS-ACCOUNT-BALANCE
                DISPLAY "Insufficient balance!"
            ELSE
                DISPLAY "            WITHDRAWAL FAILED."
@@ -263,7 +329,6 @@
            DISPLAY "****************************************"
            DISPLAY " "
            DISPLAY " ".
-
 
        TRANSACTION-HISTORY.
            DISPLAY "****************************************"
@@ -275,19 +340,39 @@
                    AT END
                        MOVE 'Y' TO END-OF-FILE
                    NOT AT END
-                       MOVE TRANSACTION-DATE TO WS-TRANSACTION-DATE
-                       MOVE TRANSACTION-TIME TO WS-TRANSACTION-TIME
-                       MOVE TRANSACTION-TYPE TO WS-TRANSACTION-TYPE
-                       MOVE TRANSACTION-AMOUNT TO WS-TRANSACTION-AMOUNT
-                      MOVE TRANSACTION-BALANCE TO WS-TRANSACTION-BALANCE
+                       PERFORM PARSE-TRANSACTION-RECORD
                        DISPLAY "Date: " WS-TRANSACTION-DATE
                        DISPLAY "Time: " WS-TRANSACTION-TIME
                        DISPLAY "Type: " WS-TRANSACTION-TYPE
                        DISPLAY "Amount: Php " WS-TRANSACTION-AMOUNT
                        DISPLAY "Balance: Php " WS-TRANSACTION-BALANCE
-                      DISPLAY "----------------------------------------"
+                       DISPLAY 
+                       "----------------------------------------"
                END-READ
            END-PERFORM
            CLOSE TRANSACTION-FILE
-        DISPLAY "Press any key to return to the menu." WITH NO ADVANCING
+           DISPLAY "Press any key to return to the menu." 
+           WITH NO ADVANCING
            ACCEPT OMITTED.
+
+       PARSE-USER-RECORD.
+           UNSTRING USER-RECORD
+               DELIMITED BY WS-DELIMITER
+               INTO WS-USER-NAME
+                    WS-USER-AGE
+                    WS-USER-SEX
+                    WS-USER-DOB
+                    WS-ACCOUNT-NUMBER
+                    WS-ACCOUNT-BALANCE
+                    WS-PIN
+           END-UNSTRING.
+
+       PARSE-TRANSACTION-RECORD.
+           UNSTRING TRANSACTION-RECORD
+               DELIMITED BY WS-DELIMITER
+               INTO WS-TRANSACTION-DATE
+                    WS-TRANSACTION-TIME
+                    WS-TRANSACTION-TYPE
+                    WS-TRANSACTION-AMOUNT
+                    WS-TRANSACTION-BALANCE
+           END-UNSTRING.
